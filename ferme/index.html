@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ferme Simulateur — Élevages Évolutifs & Paliers</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: linear-gradient(180deg, #f5efe2 0%, #ebe1cb 100%);
+      color: #2c2118;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .panel {
+      background: rgba(255, 252, 245, 0.94);
+      border: 2px solid #e2d2b5;
+      box-shadow: 0 8px 24px rgba(74, 52, 28, 0.08);
+    }
+    .btn-farm {
+      transition: transform 0.12s ease, filter 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-farm:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.03);
+    }
+    .btn-farm:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn-farm:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+
+    <header class="panel rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-amber-950">🌾 Ferme Simulateur</h1>
+        <p class="text-xs sm:text-sm text-[#6c5a49]">
+          Bâtiments d'élevage évolutifs par paliers (seuil 85 % • chantier 30 à 45 s), Huilerie & Tourteau de Colza.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="bg-amber-50 border border-amber-300 rounded-2xl px-3.5 py-2">
+          <div class="text-[10px] uppercase font-bold text-amber-800">Trésorerie</div>
+          <div id="cashDisplay" class="font-display font-bold text-lg text-amber-950">50 000,00 €</div>
+        </div>
+
+        <div class="bg-stone-100 border border-stone-300 rounded-2xl px-3.5 py-2">
+          <div class="text-[10px] uppercase font-bold text-stone-600">Temps réel</div>
+          <div id="clockDisplay" class="font-display font-bold text-base text-stone-900">--:--:--</div>
+        </div>
+
+        <div class="bg-emerald-50 border border-emerald-300 rounded-2xl px-3.5 py-2 min-w-[145px]">
+          <div class="flex items-center justify-between gap-2 text-[10px] uppercase font-bold text-emerald-800">
+            <span id="dayDisplay">Jour 1</span>
+            <span>10 min/j</span>
+          </div>
+          <div class="w-full h-2 bg-emerald-200/70 rounded-full overflow-hidden mt-1.5">
+            <div id="dayProgressBar" class="h-full bg-emerald-600 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 bg-stone-100 border border-stone-300 rounded-2xl p-1" role="group" aria-label="Vitesse du jeu">
+          <button id="btnSpeed0" type="button" class="btn-farm px-2.5 py-1.5 rounded-xl text-xs font-bold" title="Pause">⏸</button>
+          <button id="btnSpeed1" type="button" class="btn-farm px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 text-white" title="Vitesse normale">1×</button>
+          <button id="btnSpeed2" type="button" class="btn-farm px-2.5 py-1.5 rounded-xl text-xs font-bold" title="Vitesse rapide">2×</button>
+        </div>
+
+        <button id="btnReset" type="button" class="btn-farm px-3.5 py-2 rounded-2xl text-xs font-bold bg-rose-100 text-rose-900 border border-rose-300">
+          Réinitialiser
+        </button>
+      </div>
+    </header>
+
+    <div id="statusBox" role="status" aria-live="polite" class="hidden rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-semibold border"></div>
+
+    <nav aria-label="Navigation des pôles de la ferme" class="panel rounded-3xl p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnTogglePlots" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[160px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnTogglePlotsLabel">🌱 Afficher Parcelles</span>
+          <span id="plotsReadyBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Parcelles</span>
+        </button>
+
+        <button id="btnToggleHayPlots" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[175px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnToggleHayPlotsLabel">🌿 Afficher Parcelles Foin</span>
+          <span id="hayPlotsReadyBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Foin</span>
+        </button>
+
+        <button id="btnToggleOilMillPole" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[175px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnToggleOilMillLabel">🛢️ Afficher Huilerie</span>
+          <span id="oilMillSummaryBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Huiles</span>
+        </button>
+
+        <button id="btnTogglePoultryPole" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[175px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnTogglePoultryLabel">🐔 Afficher Poulailler</span>
+          <span id="poultrySummaryBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Poules</span>
+        </button>
+
+        <button id="btnToggleDucksPole" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[175px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnToggleDucksLabel">🦆 Afficher Canards</span>
+          <span id="ducksSummaryBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Canards</span>
+        </button>
+
+        <!-- BOUTON PÔLE OIES (même système que Poules et Canards) -->
+        <button id="btnToggleGeesePole" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[175px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnToggleGeeseLabel">🦢 Afficher Oies</span>
+          <span id="geeseSummaryBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Oies</span>
+        </button>
+
+        <button id="btnToggleCattlePole" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[175px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnToggleCattleLabel">🐄 Afficher Bovins</span>
+          <span id="cattleSummaryBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Étable</span>
+        </button>
+
+        <button id="btnTogglePigPole" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[175px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnTogglePigLabel">🐷 Afficher Cochons</span>
+          <span id="pigSummaryBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Porcherie</span>
+        </button>
+
+        <button id="btnToggleShop" type="button" aria-expanded="false" class="btn-farm flex-1 min-w-[165px] px-3.5 py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-between gap-2">
+          <span id="btnToggleShopLabel">🛒 Afficher Boutique</span>
+          <span id="shopSummaryBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/80 text-stone-800">Graines</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-8 space-y-5">
+
+        <section id="plotsSection" class="panel rounded-3xl p-4 sm:p-5 space-y-4 hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xl font-bold text-amber-950">🌱 Parcelles Agricoles</h2>
+            <div id="seedSelector" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div id="plotsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        </section>
+
+        <section id="hayPlotsSection" class="panel rounded-3xl p-4 sm:p-5 space-y-4 hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-bold text-lime-950">🌿 10 Parcelles de Foin (Repousse Automatique)</h2>
+              <p class="text-xs text-[#6c5a49]">
+                Repoussent en continu toutes les 60 s. Récolte : +15 foin par parcelle • Stock actuel : <strong id="hayPlotsStockInline">40</strong>
+              </p>
+            </div>
+            <button id="btnHarvestAllHay" type="button" class="btn-farm px-3 py-1.5 rounded-xl bg-lime-700 text-white text-xs font-bold">
+              🌾 Faucher tout ce qui est prêt
+            </button>
+          </div>
+          <div id="hayPlotsGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+        </section>
+
+        <!-- BÂTIMENT HUILERIE : Huile de Colza + Tourteau de Colza & Huile de Tournesol -->
+        <section id="oilMillSection" class="panel rounded-3xl p-4 sm:p-5 space-y-4 hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-bold text-yellow-950">🛢️ Huilerie (Colza, Tournesol & Tourteau)</h2>
+              <p class="text-xs text-[#6c5a49]">
+                Presse le Colza (Huile + Tourteau de Colza) et le Tournesol (Huile de Tournesol).
+              </p>
+            </div>
+            <span id="oilMillBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-950">0 / 4 presses</span>
+          </div>
+          <div id="oilMillBox" class="space-y-3"></div>
+        </section>
+
+        <!-- PÔLE POULAILLER : Poules + Coqs, Couveuse Poules & Atelier Poules -->
+        <div id="poultryPoleSection" class="space-y-5 hidden">
+          <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-amber-950">🐔 Poulailler (Poules & Coqs)</h2>
+              <span id="coopBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">Palier 1 • 2 / 10</span>
+            </div>
+            <div id="coopBox" class="space-y-3"></div>
+          </section>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-amber-950">🥚 Couveuse Poules</h2>
+                <span id="incubatorBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">0 / 12</span>
+              </div>
+              <div id="incubatorBox" class="space-y-2.5"></div>
+            </section>
+
+            <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-amber-950">🔪 Atelier Poules</h2>
+                <span id="workshopBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-900">0 / 6 postes</span>
+              </div>
+              <div id="workshopBox" class="space-y-2.5"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- PÔLE CANARDS : Canes + Canards Mâles, Couveuse Canards & Atelier Canards -->
+        <div id="ducksPoleSection" class="space-y-5 hidden">
+          <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-cyan-950">🦆 Enclos Canards (Canes & Canards Mâles)</h2>
+              <span id="ducksBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-cyan-100 text-cyan-950">Palier 1 • 2 / 10</span>
+            </div>
+            <div id="ducksBox" class="space-y-3"></div>
+          </section>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-cyan-950">🦆 Couveuse Canards</h2>
+                <span id="duckIncubatorBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-cyan-100 text-cyan-950">0 / 12</span>
+              </div>
+              <div id="duckIncubatorBox" class="space-y-2.5"></div>
+            </section>
+
+            <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-cyan-950">🔪 Atelier Canards</h2>
+                <span id="duckWorkshopBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-100 text-teal-950">0 / 6 postes</span>
+              </div>
+              <div id="duckWorkshopBox" class="space-y-2.5"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- PÔLE OIES : Oies & Gars, Couveuse Oies & Atelier Oies -->
+        <div id="geesePoleSection" class="space-y-5 hidden">
+          <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-emerald-950">🦢 Enclos Oies (Oies & Gars)</h2>
+              <span id="geeseBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-950">Palier 1 • 2 / 10</span>
+            </div>
+            <div id="geeseBox" class="space-y-3"></div>
+          </section>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-emerald-950">🦢 Couveuse Oies</h2>
+                <span id="gooseIncubatorBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-950">0 / 12</span>
+              </div>
+              <div id="gooseIncubatorBox" class="space-y-2.5"></div>
+            </section>
+
+            <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-emerald-950">🔪 Atelier Oies</h2>
+                <span id="gooseWorkshopBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-lime-100 text-lime-950">0 / 6 postes</span>
+              </div>
+              <div id="gooseWorkshopBox" class="space-y-2.5"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- PÔLE BOVINS : Étable, Laiterie & Atelier Bovin -->
+        <div id="cattlePoleSection" class="space-y-5 hidden">
+          <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-sky-950">🐄 Étable (Vaches & Bœufs)</h2>
+              <span id="barnCattleBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-900">Palier 1 • 2 / 10 bovins</span>
+            </div>
+            <div id="cattleStableBox" class="space-y-3"></div>
+          </section>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-sky-950">🧀 Laiterie</h2>
+                <span id="dairyBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-900">0 / 6 cuves</span>
+              </div>
+              <div id="dairyBox" class="space-y-2.5"></div>
+            </section>
+
+            <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-sky-950">🥩 Atelier Bovin</h2>
+                <span id="cattleWorkshopBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-900">0 / 6 postes</span>
+              </div>
+              <div id="cattleWorkshopBox" class="space-y-2.5"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- PÔLE PORCINS : Porcherie & Atelier Porcin -->
+        <div id="pigPoleSection" class="space-y-5 hidden">
+          <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-pink-950">🐷 Porcherie (Truies & Verrats)</h2>
+              <span id="pigstyBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-pink-100 text-pink-900">Palier 1 • 2 / 10 cochons</span>
+            </div>
+            <div id="pigstyBox" class="space-y-3"></div>
+          </section>
+
+          <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-pink-950">🥓 Atelier Porcin & Charcuterie</h2>
+              <span id="pigWorkshopBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-pink-100 text-pink-900">0 / 6 postes</span>
+            </div>
+            <div id="pigWorkshopBox" class="space-y-2.5"></div>
+          </section>
+        </div>
+
+        <section id="shopSection" class="panel rounded-3xl p-4 sm:p-5 space-y-3 hidden">
+          <h2 class="text-lg font-bold text-amber-950">🛒 Boutique des Graines</h2>
+          <div id="shopBox" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </section>
+      </div>
+
+      <aside class="lg:col-span-4 space-y-5">
+        <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-amber-950">📊 Suivi du Jour</h2>
+            <span id="ledgerDayLabel" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">Jour 1</span>
+          </div>
+          <div id="ledgerBox" class="space-y-2.5"></div>
+        </section>
+
+        <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-lg font-bold text-amber-950">🏚️ Grange</h2>
+          <div id="barnBox" class="space-y-2"></div>
+        </section>
+
+        <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-amber-950">🌽 Silo à Maïs</h2>
+            <span id="cornSiloCapacityBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">10 000 L</span>
+          </div>
+          <div id="cornSiloBox" class="space-y-2"></div>
+        </section>
+
+        <section class="panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-amber-950">🧺 Marché</h2>
+            <button id="btnSellAll" type="button" class="btn-farm px-3 py-1 rounded-xl bg-emerald-700 text-white text-xs font-bold">Tout vendre</button>
+          </div>
+          <div id="marketBox" class="space-y-2"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
